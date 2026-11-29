@@ -53,6 +53,4 @@ public class ConducteurController {
     public ResponseEntity<List<ConducteurResponseDTO>>  rechercherParNom(@RequestParam String nom){
         return ResponseEntity.ok(conducteurService.rechercherParNom(nom));
     }
-
-
 }

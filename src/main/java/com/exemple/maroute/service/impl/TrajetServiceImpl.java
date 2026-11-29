@@ -28,10 +28,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -112,22 +110,22 @@ public class TrajetServiceImpl implements TrajetService {
     }
 
     @Override
-    public TrajetResponseDTO consulterTrajet(Long idTrajet){
+    public TrajetResponseDTO consulterTrajet(Long idTrajet) {
 
         Trajet trajet = trajetRepository.findDetailById(idTrajet)
                 .orElseThrow(
-                        ()->new ResourceNotFoundException("trajet introuvable avec l'id : "+idTrajet));
+                        () -> new ResourceNotFoundException("trajet introuvable avec l'id : " + idTrajet));
 
-        return trajetMapper.toResponseDTO(trajet,calculerPlacesRestantes(trajet));
+        return trajetMapper.toResponseDTO(trajet, calculerPlacesRestantes(trajet));
     }
 
-    private void verifierParcours(List<PointArretRequestDTO> points){
+    private void verifierParcours(List<PointArretRequestDTO> points) {
 
-        if (!points.get(0).heurePassage().isAfter(LocalDateTime.now())){
-            throw  refus("l'heure de départ doit être dans le futur");
+        if (!points.get(0).heurePassage().isAfter(LocalDateTime.now())) {
+            throw refus("l'heure de départ doit être dans le futur");
         }
 
-        if (points.get(0).prixDepuisDepart().compareTo(BigDecimal.ZERO) != 0){
+        if (points.get(0).prixDepuisDepart().compareTo(BigDecimal.ZERO) != 0) {
             throw refus("le prix du point de départ doit être égal à 0");
         }
 
@@ -270,13 +268,11 @@ public class TrajetServiceImpl implements TrajetService {
         return trajet.getPlacesProposees();
     }
 
-    private InvalidRequestException refus(String message){
-        log.warn("publication refusée: {}",message);
+    private InvalidRequestException refus(String message) {
+        log.warn("publication refusée: {}", message);
         throw new InvalidRequestException(message);
     }
 
 
-
-   
 
 }

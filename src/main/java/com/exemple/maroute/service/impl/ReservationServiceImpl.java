@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -204,5 +206,18 @@ public class ReservationServiceImpl implements ReservationService {
     private BusinessException conflit(String message) {
         log.warn("opération refusée : {}", message);
         return new BusinessException(message);
+    }
+
+
+    //nombre totale Réservation annulées dans un delais moins de 24H
+
+    private Long trouver(){
+
+        LocalDateTime limite = LocalDateTime.now().minusHours(24);;
+        return reservationRepository.findAll().stream()
+                .filter(reservation -> reservation.getStatut().equals(StatutReservation.ANNULEE))
+                .filter(reservation -> reservation.getDateReservation().isAfter(limite))
+                .filter(reservation -> reservation.getDateReservation().isBefore(LocalDateTime.now()))
+                .count();
     }
 }
