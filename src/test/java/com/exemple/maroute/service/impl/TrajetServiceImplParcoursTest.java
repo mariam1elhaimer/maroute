@@ -34,7 +34,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// complète TrajetServiceImplTest : règles de validation du parcours à la publication
+// règles de validation du parcours à la publication
 @ExtendWith(MockitoExtension.class)
 class TrajetServiceImplParcoursTest {
 

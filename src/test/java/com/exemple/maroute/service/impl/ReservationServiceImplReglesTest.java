@@ -38,7 +38,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// complète ReservationServiceImplTest : cas limites et règles métier supplémentaires
+// cas limites et règles métier supplémentaires
 // parcours : Rabat 0 (id 1) - Casablanca 40 (id 2) - Settat 70 (id 3) - Marrakech 120 (id 4)
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceImplReglesTest {
