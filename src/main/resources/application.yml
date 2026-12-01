@@ -20,3 +20,5 @@ spring:
       com.exemple.maroute: DEBUG
     file:
       name: logs/maroute.log
+
+

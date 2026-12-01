@@ -2,6 +2,9 @@ package com.exemple.maroute.entity;
 
 import com.exemple.maroute.enums.Role;
 import jakarta.persistence.*;
+import org.jspecify.annotations.Nullable;
+
+import java.util.spi.ToolProvider;
 
 @Entity
 @Table(name = "utilisateur")
@@ -43,5 +46,17 @@ public class Utilisateur {
         this.passager = passager;
     }
 
-    // getters (id, email, motDePasse, role, conducteur, passager)
+    public String getEmail() {
+        return this.email;
+    }
+
+    public Role getRole() {
+        return this.role;
+    }
+
+    public @Nullable String getMotDePasse() {
+        return this.motDePasse;
+    }
+
+
 }
