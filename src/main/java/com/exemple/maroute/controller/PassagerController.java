@@ -21,13 +21,6 @@ public class PassagerController {
         this.passagerService = passagerService;
     }
 
-    @PostMapping
-    public ResponseEntity<PassagerResponseDTO> creer(
-            @Valid @RequestBody PassagerRequestDTO request) {
-        PassagerResponseDTO cree = passagerService.creerPassager(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(cree);
-    }
-
     @GetMapping
     public ResponseEntity<List<PassagerResponseDTO>> lister() {
         return ResponseEntity.ok(passagerService.trouverTousLesPassagers());

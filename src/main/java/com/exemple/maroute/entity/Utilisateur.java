@@ -59,4 +59,11 @@ public class Utilisateur {
     }
 
 
+    public Passager getPassager() {
+        return this.passager;
+    }
+
+    public Conducteur getConducteur() {
+        return this.conducteur;
+    }
 }

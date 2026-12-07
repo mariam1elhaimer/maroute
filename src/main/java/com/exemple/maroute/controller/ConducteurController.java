@@ -21,12 +21,6 @@ public class ConducteurController {
         this.conducteurService = conducteurService;
     }
 
-    @PostMapping
-    public ResponseEntity<ConducteurResponseDTO> creer(
-            @Valid @RequestBody ConducteurRequestDTO request) {
-        ConducteurResponseDTO cree = conducteurService.creerConducteur(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(cree);
-    }
 
     @GetMapping
     public ResponseEntity<List<ConducteurResponseDTO>> lister(){
