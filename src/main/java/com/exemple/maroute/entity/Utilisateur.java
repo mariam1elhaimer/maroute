@@ -2,9 +2,6 @@ package com.exemple.maroute.entity;
 
 import com.exemple.maroute.enums.Role;
 import jakarta.persistence.*;
-import org.jspecify.annotations.Nullable;
-
-import java.util.spi.ToolProvider;
 
 @Entity
 @Table(name = "utilisateur")
@@ -24,7 +21,6 @@ public class Utilisateur {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Role role;
-
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "conducteur_id", unique = true)
@@ -46,24 +42,47 @@ public class Utilisateur {
         this.passager = passager;
     }
 
+    public Long getId() {
+        return id;
+    }
+
     public String getEmail() {
-        return this.email;
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getMotDePasse() {
+        return motDePasse;
+    }
+
+    public void setMotDePasse(String motDePasse) {
+        this.motDePasse = motDePasse;
     }
 
     public Role getRole() {
-        return this.role;
+        return role;
     }
 
-    public @Nullable String getMotDePasse() {
-        return this.motDePasse;
-    }
-
-
-    public Passager getPassager() {
-        return this.passager;
+    public void setRole(Role role) {
+        this.role = role;
     }
 
     public Conducteur getConducteur() {
-        return this.conducteur;
+        return conducteur;
+    }
+
+    public void setConducteur(Conducteur conducteur) {
+        this.conducteur = conducteur;
+    }
+
+    public Passager getPassager() {
+        return passager;
+    }
+
+    public void setPassager(Passager passager) {
+        this.passager = passager;
     }
 }
