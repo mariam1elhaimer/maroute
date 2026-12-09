@@ -23,5 +23,6 @@ logging:
 
 app:
   jwt:
-    secret: ${JWT_SECRET}
-    expiration-ms: ${JWT_EXPIRATION_MS}
+    # Reads from JWT_SECRET env var; fallback is for local dev only.
+    secret: ${JWT_SECRET:change-me-to-a-long-random-secret-at-least-32-chars}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}   # 24 hours
