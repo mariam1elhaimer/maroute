@@ -1,9 +1,8 @@
 package com.exemple.maroute;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@MarouteIntegrationTest
 class MarouteApplicationTests {
 
     @Test

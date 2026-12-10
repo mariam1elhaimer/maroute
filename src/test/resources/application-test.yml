@@ -1,0 +1,14 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  jwt:
+    secret: test-only-maroute-signing-key-32-bytes-minimum
+    expiration-ms: 900000
+    refresh-expiration-ms: 604800000
+
+logging:
+  file:
+    name: target/test-maroute.log

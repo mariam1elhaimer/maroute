@@ -5,6 +5,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -71,10 +74,21 @@ public class GlobalExceptionHandler {
                 "Le paramètre '" + ex.getParameterName() + "' est obligatoire", request);
     }
 
-    // 403
-    @ExceptionHandler(ForbiddenException.class)
-    public ProblemDetail handleForbidden(ForbiddenException ex, HttpServletRequest request) {
-        return build(HttpStatus.FORBIDDEN, "Action interdite", ex.getMessage(), request);
+    public record SecurityError(LocalDateTime timestamp, int code, String type, String message, String chemin) {}
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<SecurityError> handleUnauthorized(AuthenticationException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header("WWW-Authenticate", "Bearer")
+                .body(new SecurityError(LocalDateTime.now(), 401, "UNAUTHORIZED",
+                        "Authentification requise ou identifiants invalides", request.getRequestURI()));
+    }
+
+    @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})
+    public ResponseEntity<SecurityError> handleForbidden(RuntimeException ex, HttpServletRequest request) {
+        String message = ex instanceof ForbiddenException ? ex.getMessage() : "Accès interdit";
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new SecurityError(LocalDateTime.now(), 403, "FORBIDDEN", message, request.getRequestURI()));
     }
 
     // 404
@@ -102,6 +116,9 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, message);
         pd.setTitle(titre);
         pd.setProperty("timestamp", LocalDateTime.now());
+        pd.setProperty("code", status.value());
+        pd.setProperty("message", message);
+        pd.setProperty("chemin", request.getRequestURI());
         pd.setProperty("path", request.getRequestURI());
         return pd;
     }

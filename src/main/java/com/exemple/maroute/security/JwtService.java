@@ -1,63 +1,68 @@
 package com.exemple.maroute.security;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class JwtService {
 
-  private final JwtProperties jwtProperties;
+    private static final Pattern SIGNED_JWT = Pattern.compile("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}");
 
-  public JwtService(JwtProperties jwtProperties) {
-    this.jwtProperties = jwtProperties;
-  }
+    private final SecretKey key;
+    private final JwtParser parser;
+    private final long expirationMs;
 
-  private SecretKey getSigningKey() {
-    return Keys.hmacShaKeyFor(jwtProperties.secret().getBytes(StandardCharsets.UTF_8));
-  }
-
-  public String generateToken(String username) {
-    return Jwts.builder()
-        .subject(username)
-        .issuedAt(new Date())
-        .expiration(new Date(System.currentTimeMillis() + jwtProperties.expirationMs()))
-        .signWith(getSigningKey())
-        .compact();
-  }
-
-  public String extractUsername(String token) {
-    return Jwts.parser()
-        .verifyWith(getSigningKey())
-        .build()
-        .parseSignedClaims(token)
-        .getPayload()
-        .getSubject();
-  }
-
-  public boolean isTokenValid(String token, String username) {
-    try {
-      String extractedUsername = extractUsername(token);
-      return extractedUsername.equals(username) && !isTokenExpired(token);
-    } catch (Exception e) {
-      return false;
+    public JwtService(JwtProperties properties) {
+        key = Keys.hmacShaKeyFor(properties.secret().getBytes(StandardCharsets.UTF_8));
+        parser = Jwts.parser().verifyWith(key).requireIssuer("maroute").build();
+        expirationMs = properties.expirationMs();
     }
-  }
 
-  private boolean isTokenExpired(String token) {
-    return extractExpiration(token).before(new Date());
-  }
+    public String generateToken(AuthenticatedUser user) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .issuer("maroute")
+                .subject(user.getId().toString())
+                .claim("email", user.getUsername())
+                .claim("role", user.getRole().name())
+                .id(UUID.randomUUID().toString())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(expirationMs)))
+                .signWith(key, Jwts.SIG.HS256)
+                .compact();
+    }
 
-  private Date extractExpiration(String token) {
-    return Jwts.parser()
-        .verifyWith(getSigningKey())
-        .build()
-        .parseSignedClaims(token)
-        .getPayload()
-        .getExpiration();
-  }
+    public AccessIdentity parse(String token) {
+        if (!SIGNED_JWT.matcher(token).matches()) {
+            throw new JwtException("Format JWT invalide");
+        }
+        var signed = parser.parseSignedClaims(token);
+        if (!Jwts.SIG.HS256.getId().equals(signed.getHeader().getAlgorithm())) {
+            throw new JwtException("Algorithme de signature inattendu");
+        }
+        Claims claims = signed.getPayload();
+        if (claims.getExpiration() == null || !claims.getExpiration().after(new Date())) {
+            throw new JwtException("Expiration absente ou dépassée");
+        }
+        return new AccessIdentity(Long.valueOf(claims.getSubject()),
+                claims.get("email", String.class), claims.get("role", String.class));
+    }
+
+    public record AccessIdentity(Long id, String email, String role) {
+        public boolean matches(AuthenticatedUser user) {
+            return user.isEnabled() && user.getId().equals(id)
+                    && user.getUsername().equals(email) && user.getRole().name().equals(role);
+        }
+    }
 }

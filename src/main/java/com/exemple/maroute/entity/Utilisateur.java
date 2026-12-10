@@ -22,6 +22,9 @@ public class Utilisateur {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean actif = true;
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "conducteur_id", unique = true)
     private Conducteur conducteur;
@@ -64,6 +67,14 @@ public class Utilisateur {
 
     public Role getRole() {
         return role;
+    }
+
+    public boolean isActif() {
+        return actif;
+    }
+
+    public void setActif(boolean actif) {
+        this.actif = actif;
     }
 
     public void setRole(Role role) {
