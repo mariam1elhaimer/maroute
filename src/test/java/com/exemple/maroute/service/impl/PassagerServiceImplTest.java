@@ -3,6 +3,9 @@ package com.exemple.maroute.service.impl;
 import com.exemple.maroute.dto.PassagerRequestDTO;
 import com.exemple.maroute.dto.PassagerResponseDTO;
 import com.exemple.maroute.entity.Passager;
+import com.exemple.maroute.entity.Utilisateur;
+import com.exemple.maroute.enums.Role;
+import com.exemple.maroute.repository.UtilisateurRepository;
 import com.exemple.maroute.exception.BusinessException;
 import com.exemple.maroute.exception.ResourceNotFoundException;
 import com.exemple.maroute.mapper.PassagerMapper;
@@ -36,6 +39,15 @@ class PassagerServiceImplTest {
     @InjectMocks
     private PassagerServiceImpl service;
 
+    @Mock
+    private UtilisateurRepository utilisateurs;
+
+    private Utilisateur compteSansProfil() {
+        Utilisateur compte = new Utilisateur("salma@mail.ma", "hash", Role.PASSAGER, null, null);
+        when(utilisateurs.findByIdForUpdate(10L)).thenReturn(Optional.of(compte));
+        return compte;
+    }
+
     private PassagerRequestDTO request;
     private Passager passager;
     private PassagerResponseDTO reponse;
@@ -54,7 +66,9 @@ class PassagerServiceImplTest {
         when(passagerRepository.save(passager)).thenReturn(passager);
         when(passagerMapper.toResponseDTO(passager)).thenReturn(reponse);
 
-        PassagerResponseDTO resultat = service.creerPassager(request);
+        Utilisateur compte = compteSansProfil();
+        PassagerResponseDTO resultat = service.creerPassager(10L, request);
+        assertThat(compte.getPassager()).isSameAs(passager);
 
         ArgumentCaptor<Passager> captor = ArgumentCaptor.forClass(Passager.class);
         verify(passagerRepository).save(captor.capture());
@@ -66,7 +80,8 @@ class PassagerServiceImplTest {
     void creerPassager_refuseUnEmailDejaUtilise() {
         when(passagerRepository.existsByEmailIgnoreCase("salma@mail.ma")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.creerPassager(request))
+        compteSansProfil();
+        assertThatThrownBy(() -> service.creerPassager(10L, request))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("email");
 

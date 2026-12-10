@@ -4,11 +4,18 @@ import com.exemple.maroute.dto.PageResponseDTO;
 import com.exemple.maroute.dto.TrajetRechercheDTO;
 import com.exemple.maroute.dto.TrajetRequestDTO;
 import com.exemple.maroute.dto.TrajetResponseDTO;
+import com.exemple.maroute.dto.TrajetPassagerDTO;
+import com.exemple.maroute.enums.Role;
+import com.exemple.maroute.security.AuthenticatedUser;
 import com.exemple.maroute.service.TrajetService;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,8 +40,11 @@ public class TrajetController {
 
     @PostMapping
     public ResponseEntity<TrajetResponseDTO> publier(
+            @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody TrajetRequestDTO request) {
-        TrajetResponseDTO publie = trajetService.publierTrajet(request);
+        Long conducteurId = user.requireConducteurId(request.conducteurId());
+        TrajetResponseDTO publie = trajetService.publierTrajet(new TrajetRequestDTO(
+                conducteurId, request.vehiculeId(), request.placesProposees(), request.pointsArret()));
         return ResponseEntity.status(HttpStatus.CREATED).body(publie);
     }
 
@@ -53,27 +63,33 @@ public class TrajetController {
                 villeDepart, villeArrivee, date, nombrePlaces, prixMax, page, size));
     }
 
-    // PATCH /api/trajets/{id}/terminer?conducteurId=1 -> 204
     @PatchMapping("/{id}/terminer")
     public ResponseEntity<Void> terminer(
             @PathVariable Long id,
-            @RequestParam Long conducteurId) {
-        trajetService.terminerTrajet(id, conducteurId);
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) Long conducteurId) {
+        trajetService.terminerTrajet(id, user.requireConducteurId(conducteurId));
         return ResponseEntity.noContent().build();
     }
 
-    // PATCH /api/trajets/{id}/annuler?conducteurId=1 -> 204
     @PatchMapping("/{id}/annuler")
     public ResponseEntity<Void> annuler(
             @PathVariable Long id,
-            @RequestParam Long conducteurId) {
-        trajetService.annulerTrajet(id, conducteurId);
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) Long conducteurId) {
+        trajetService.annulerTrajet(id, user.requireConducteurId(conducteurId));
         return ResponseEntity.noContent().build();
     }
 
-    // GET /api/trajets/{id} -> détail (parcours, places restantes, conducteur)
+    @ApiResponse(responseCode = "200", description = "Détail propriétaire ou vue passager",
+            content = @Content(schema = @Schema(oneOf = {TrajetResponseDTO.class, TrajetPassagerDTO.class})))
     @GetMapping("/{id}")
-    public ResponseEntity<TrajetResponseDTO> consulter(@PathVariable Long id) {
-        return ResponseEntity.ok(trajetService.consulterTrajet(id));
+    public ResponseEntity<?> consulter(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        TrajetResponseDTO trajet = trajetService.consulterTrajet(id);
+        if (user.getRole() == Role.PASSAGER) {
+            return ResponseEntity.ok(TrajetPassagerDTO.of(trajet));
+        }
+        user.requireConducteurId(trajet.conducteur().id());
+        return ResponseEntity.ok(trajet);
     }
 }

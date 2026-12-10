@@ -9,7 +9,6 @@ import java.util.List;
 
 public record TrajetRequestDTO(
 
-        @NotNull(message = "le conducteur est obligatoire")
         Long conducteurId,
 
         @NotNull(message = "le véhicule est obligatoire")

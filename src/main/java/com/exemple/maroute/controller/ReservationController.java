@@ -2,6 +2,8 @@ package com.exemple.maroute.controller;
 
 import com.exemple.maroute.dto.ReservationRequestDTO;
 import com.exemple.maroute.dto.ReservationResponseDTO;
+import com.exemple.maroute.security.AuthenticatedUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.exemple.maroute.service.ReservationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -29,8 +31,11 @@ public class ReservationController {
 
     @PostMapping("/reservations")
     public ResponseEntity<ReservationResponseDTO> reserver(
+            @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody ReservationRequestDTO request) {
-        ReservationResponseDTO cree = reservationService.reserver(request);
+        Long passagerId = user.requirePassagerId(request.passagerId());
+        ReservationResponseDTO cree = reservationService.reserver(new ReservationRequestDTO(
+                passagerId, request.trajetId(), request.pointMonteeId(), request.pointDescenteId(), request.nombrePlaces()));
         return ResponseEntity.status(HttpStatus.CREATED).body(cree);
     }
 
@@ -38,22 +43,24 @@ public class ReservationController {
     @PatchMapping("/reservations/{id}/annuler")
     public ResponseEntity<Void> annuler(
             @PathVariable Long id,
-            @RequestParam Long passagerId) {
-        reservationService.annulerReservation(id, passagerId);
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) Long passagerId) {
+        reservationService.annulerReservation(id, user.requirePassagerId(passagerId));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/passagers/{passagerId}/reservations")
     public ResponseEntity<List<ReservationResponseDTO>> historiquePassager(
-            @PathVariable Long passagerId) {
-        return ResponseEntity.ok(reservationService.consulterReservationsPassager(passagerId));
+            @PathVariable Long passagerId, @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(reservationService.consulterReservationsPassager(user.requirePassagerId(passagerId)));
     }
 
     @GetMapping("/trajets/{trajetId}/reservations")
     public ResponseEntity<List<ReservationResponseDTO>> reservationsDuTrajet(
             @PathVariable Long trajetId,
-            @RequestParam Long conducteurId) {
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) Long conducteurId) {
         return ResponseEntity.ok(
-                reservationService.consulterReservationsTrajet(trajetId, conducteurId));
+                reservationService.consulterReservationsTrajet(trajetId, user.requireConducteurId(conducteurId)));
     }
 }

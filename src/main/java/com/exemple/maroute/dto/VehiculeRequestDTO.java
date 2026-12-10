@@ -29,7 +29,6 @@ public record VehiculeRequestDTO(
         @Max(value = 8, message = "la capacité maximale est de 8 places")
         Integer capacite,
 
-        @NotNull(message = "le conducteur est obligatoire")
         Long conducteurId
 
 ) {}

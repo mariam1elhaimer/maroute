@@ -2,11 +2,13 @@ package com.exemple.maroute.controller;
 
 import com.exemple.maroute.dto.ConducteurRequestDTO;
 import com.exemple.maroute.dto.ConducteurResponseDTO;
-import com.exemple.maroute.entity.Conducteur;
+import com.exemple.maroute.dto.ProfilPublicDTO;
+import com.exemple.maroute.security.AuthenticatedUser;
 import com.exemple.maroute.service.ConducteurService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,34 +25,35 @@ public class ConducteurController {
 
     @PostMapping
     public ResponseEntity<ConducteurResponseDTO> creer(
+            @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody ConducteurRequestDTO request) {
-        ConducteurResponseDTO cree = conducteurService.creerConducteur(request);
+        ConducteurResponseDTO cree = conducteurService.creerConducteur(user.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(cree);
     }
 
     @GetMapping
-    public ResponseEntity<List<ConducteurResponseDTO>> lister(){
-        return ResponseEntity.ok(conducteurService.trouverTousLesConducteurs());
+    public List<ProfilPublicDTO> lister() {
+        return conducteurService.trouverTousLesConducteurs().stream().map(ProfilPublicDTO::of).toList();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ConducteurResponseDTO> consulter(@PathVariable Long id){
-        return ResponseEntity.ok(conducteurService.trouverConducteurParId(id));
+    public ConducteurResponseDTO consulter(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return conducteurService.trouverConducteurParId(user.requireConducteurId(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ConducteurResponseDTO> modifier(@PathVariable Long id,
-                                                          @Valid @RequestBody ConducteurRequestDTO requestDTO) {
-        return ResponseEntity.ok(conducteurService.modifierConducteur(id,requestDTO));
+    public ConducteurResponseDTO modifier(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user,
+                                        @Valid @RequestBody ConducteurRequestDTO request) {
+        return conducteurService.modifierConducteur(user.requireConducteurId(id), request);
     }
 
-    @GetMapping(value = "/recherche/email",params = "email")
-    public ResponseEntity<ConducteurResponseDTO> rechercherParEmail(@RequestParam String email){
-        return ResponseEntity.ok(conducteurService.rechercherParEmail(email));
+    @GetMapping("/recherche/email")
+    public ProfilPublicDTO rechercherParEmail(@RequestParam String email) {
+        return ProfilPublicDTO.of(conducteurService.rechercherParEmail(email));
     }
 
-    @GetMapping(value = "/recherche/nom",params = "nom")
-    public ResponseEntity<List<ConducteurResponseDTO>>  rechercherParNom(@RequestParam String nom){
-        return ResponseEntity.ok(conducteurService.rechercherParNom(nom));
+    @GetMapping("/recherche/nom")
+    public List<ProfilPublicDTO> rechercherParNom(@RequestParam String nom) {
+        return conducteurService.rechercherParNom(nom).stream().map(ProfilPublicDTO::of).toList();
     }
 }

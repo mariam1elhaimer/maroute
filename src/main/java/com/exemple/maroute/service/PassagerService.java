@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface PassagerService {
 
-    PassagerResponseDTO creerPassager(PassagerRequestDTO request);
+    PassagerResponseDTO creerPassager(Long utilisateurId, PassagerRequestDTO request);
 
     PassagerResponseDTO trouverPassagerParId(Long id);
 

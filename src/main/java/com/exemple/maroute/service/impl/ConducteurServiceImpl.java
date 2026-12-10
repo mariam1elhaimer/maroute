@@ -3,10 +3,14 @@ package com.exemple.maroute.service.impl;
 import com.exemple.maroute.dto.ConducteurRequestDTO;
 import com.exemple.maroute.dto.ConducteurResponseDTO;
 import com.exemple.maroute.entity.Conducteur;
+import com.exemple.maroute.entity.Utilisateur;
+import com.exemple.maroute.enums.Role;
 import com.exemple.maroute.exception.BusinessException;
+import com.exemple.maroute.exception.ForbiddenException;
 import com.exemple.maroute.exception.ResourceNotFoundException;
 import com.exemple.maroute.mapper.ConducteurMapper;
 import com.exemple.maroute.repository.ConducteurRepository;
+import com.exemple.maroute.repository.UtilisateurRepository;
 import com.exemple.maroute.service.ConducteurService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,18 +27,27 @@ public class ConducteurServiceImpl implements ConducteurService {
 
     private final ConducteurRepository conducteurRepository;
     private final ConducteurMapper conducteurMapper;
+    private final UtilisateurRepository utilisateurs;
 
     public ConducteurServiceImpl(
             ConducteurRepository conducteurRepository,
-            ConducteurMapper conducteurMapper) {
+            ConducteurMapper conducteurMapper,
+            UtilisateurRepository utilisateurs) {
+        this.utilisateurs = utilisateurs;
         this.conducteurRepository = conducteurRepository;
         this.conducteurMapper = conducteurMapper;
     }
 
     @Override
-    public ConducteurResponseDTO creerConducteur(ConducteurRequestDTO request) {
+    public ConducteurResponseDTO creerConducteur(Long utilisateurId, ConducteurRequestDTO request) {
 
         String email = normaliserEmail(request.email());
+        Utilisateur compte = utilisateurs.findByIdForUpdate(utilisateurId)
+                .orElseThrow(() -> new ForbiddenException("Compte introuvable"));
+        if (!compte.isActif() || compte.getRole() != Role.CONDUCTEUR || compte.getConducteur() != null
+                || !compte.getEmail().equalsIgnoreCase(email)) {
+            throw new ForbiddenException("Création de profil interdite pour ce compte");
+        }
 
         if (conducteurRepository.existsByEmailIgnoreCase(email)) {
             log.warn("création refusée : email déjà utilisé ({})", email);
@@ -49,6 +62,7 @@ public class ConducteurServiceImpl implements ConducteurService {
         conducteur.setEmail(email);
 
         Conducteur conducteurEnregistre = conducteurRepository.save(conducteur);
+        compte.setConducteur(conducteurEnregistre);
         log.info("conducteur créé avec l'id {}", conducteurEnregistre.getId());
 
         return conducteurMapper.toResponseDTO(conducteurEnregistre);

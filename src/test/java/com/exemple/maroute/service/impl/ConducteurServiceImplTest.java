@@ -3,6 +3,9 @@ package com.exemple.maroute.service.impl;
 import com.exemple.maroute.dto.ConducteurRequestDTO;
 import com.exemple.maroute.dto.ConducteurResponseDTO;
 import com.exemple.maroute.entity.Conducteur;
+import com.exemple.maroute.entity.Utilisateur;
+import com.exemple.maroute.enums.Role;
+import com.exemple.maroute.repository.UtilisateurRepository;
 import com.exemple.maroute.exception.BusinessException;
 import com.exemple.maroute.exception.ResourceNotFoundException;
 import com.exemple.maroute.mapper.ConducteurMapper;
@@ -37,6 +40,15 @@ class ConducteurServiceImplTest {
     @InjectMocks
     private ConducteurServiceImpl service;
 
+    @Mock
+    private UtilisateurRepository utilisateurs;
+
+    private Utilisateur compteSansProfil() {
+        Utilisateur compte = new Utilisateur("hamid@maroute.ma", "hash", Role.CONDUCTEUR, null, null);
+        when(utilisateurs.findByIdForUpdate(10L)).thenReturn(Optional.of(compte));
+        return compte;
+    }
+
     private ConducteurRequestDTO request;
     private Conducteur conducteur;
     private ConducteurResponseDTO reponse;
@@ -58,7 +70,9 @@ class ConducteurServiceImplTest {
         when(conducteurRepository.save(conducteur)).thenReturn(conducteur);
         when(conducteurMapper.toResponseDTO(conducteur)).thenReturn(reponse);
 
-        ConducteurResponseDTO resultat = service.creerConducteur(request);
+        Utilisateur compte = compteSansProfil();
+        ConducteurResponseDTO resultat = service.creerConducteur(10L, request);
+        assertThat(compte.getConducteur()).isSameAs(conducteur);
 
         ArgumentCaptor<Conducteur> captor = ArgumentCaptor.forClass(Conducteur.class);
         verify(conducteurRepository).save(captor.capture());
@@ -70,7 +84,8 @@ class ConducteurServiceImplTest {
     void creerConducteur_refuseUnEmailDejaUtilise() {
         when(conducteurRepository.existsByEmailIgnoreCase("hamid@maroute.ma")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.creerConducteur(request))
+        compteSansProfil();
+        assertThatThrownBy(() -> service.creerConducteur(10L, request))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("email");
 
@@ -82,7 +97,8 @@ class ConducteurServiceImplTest {
         when(conducteurRepository.existsByEmailIgnoreCase("hamid@maroute.ma")).thenReturn(false);
         when(conducteurRepository.existsByNumeroPermis("P-1001")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.creerConducteur(request))
+        compteSansProfil();
+        assertThatThrownBy(() -> service.creerConducteur(10L, request))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("permis");
 

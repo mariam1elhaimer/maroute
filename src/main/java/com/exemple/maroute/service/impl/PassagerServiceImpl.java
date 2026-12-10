@@ -3,13 +3,15 @@ package com.exemple.maroute.service.impl;
 
 import com.exemple.maroute.dto.PassagerRequestDTO;
 import com.exemple.maroute.dto.PassagerResponseDTO;
-import com.exemple.maroute.dto.VehiculeRequestDTO;
-import com.exemple.maroute.dto.VehiculeResponseDTO;
 import com.exemple.maroute.entity.Passager;
+import com.exemple.maroute.entity.Utilisateur;
+import com.exemple.maroute.enums.Role;
 import com.exemple.maroute.exception.BusinessException;
+import com.exemple.maroute.exception.ForbiddenException;
 import com.exemple.maroute.exception.ResourceNotFoundException;
 import com.exemple.maroute.mapper.PassagerMapper;
 import com.exemple.maroute.repository.PassagerRepository;
+import com.exemple.maroute.repository.UtilisateurRepository;
 import com.exemple.maroute.service.PassagerService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,17 +28,26 @@ public class PassagerServiceImpl implements PassagerService {
 
     private final PassagerRepository passagerRepository;
     private final PassagerMapper passagerMapper;
+    private final UtilisateurRepository utilisateurs;
 
     public PassagerServiceImpl(
             PassagerRepository passagerRepository,
-            PassagerMapper passagerMapper) {
+            PassagerMapper passagerMapper,
+            UtilisateurRepository utilisateurs) {
+        this.utilisateurs = utilisateurs;
         this.passagerRepository = passagerRepository;
         this.passagerMapper = passagerMapper;
     }
     @Override
-    public PassagerResponseDTO creerPassager(PassagerRequestDTO request){
+    public PassagerResponseDTO creerPassager(Long utilisateurId, PassagerRequestDTO request) {
 
         String email = normaliserEmail(request.email());
+        Utilisateur compte = utilisateurs.findByIdForUpdate(utilisateurId)
+                .orElseThrow(() -> new ForbiddenException("Compte introuvable"));
+        if (!compte.isActif() || compte.getRole() != Role.PASSAGER || compte.getPassager() != null
+                || !compte.getEmail().equalsIgnoreCase(email)) {
+            throw new ForbiddenException("Création de profil interdite pour ce compte");
+        }
 
         if (passagerRepository.existsByEmailIgnoreCase(email)) {
             log.warn("création refusée : email déjà utilisé ({})", email);
@@ -47,6 +58,7 @@ public class PassagerServiceImpl implements PassagerService {
         passager.setEmail(email);
 
         Passager passagerEnregistre = passagerRepository.save(passager);
+        compte.setPassager(passagerEnregistre);
         log.info("passager créé avec l'id {}", passagerEnregistre.getId());
 
         return passagerMapper.toResponseDTO(passagerEnregistre);

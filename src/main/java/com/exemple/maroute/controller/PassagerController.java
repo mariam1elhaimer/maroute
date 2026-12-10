@@ -1,12 +1,14 @@
 package com.exemple.maroute.controller;
 
-
 import com.exemple.maroute.dto.PassagerRequestDTO;
 import com.exemple.maroute.dto.PassagerResponseDTO;
+import com.exemple.maroute.dto.ProfilPublicDTO;
+import com.exemple.maroute.security.AuthenticatedUser;
 import com.exemple.maroute.service.PassagerService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,32 +25,30 @@ public class PassagerController {
 
     @PostMapping
     public ResponseEntity<PassagerResponseDTO> creer(
+            @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody PassagerRequestDTO request) {
-        PassagerResponseDTO cree = passagerService.creerPassager(request);
+        PassagerResponseDTO cree = passagerService.creerPassager(user.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(cree);
     }
 
     @GetMapping
-    public ResponseEntity<List<PassagerResponseDTO>> lister() {
-        return ResponseEntity.ok(passagerService.trouverTousLesPassagers());
+    public List<ProfilPublicDTO> lister() {
+        return passagerService.trouverTousLesPassagers().stream().map(ProfilPublicDTO::of).toList();
     }
+
     @GetMapping("/{id}")
-    public ResponseEntity<PassagerResponseDTO> consulter(@PathVariable Long id) {
-        return ResponseEntity.ok(passagerService.trouverPassagerParId(id));
+    public PassagerResponseDTO consulter(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return passagerService.trouverPassagerParId(user.requirePassagerId(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<PassagerResponseDTO> modifier(
-            @PathVariable Long id,
-            @Valid @RequestBody PassagerRequestDTO request) {
-        return ResponseEntity.ok(passagerService.modifierPassager(id, request));
+    public PassagerResponseDTO modifier(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user,
+                                        @Valid @RequestBody PassagerRequestDTO request) {
+        return passagerService.modifierPassager(user.requirePassagerId(id), request);
     }
 
     @GetMapping("/recherche")
-    public ResponseEntity<PassagerResponseDTO> rechercherParEmail(
-            @RequestParam String email) {
-        return ResponseEntity.ok(passagerService.rechercherParEmail(email));
+    public ProfilPublicDTO rechercherParEmail(@RequestParam String email) {
+        return ProfilPublicDTO.of(passagerService.rechercherParEmail(email));
     }
-
-
 }
