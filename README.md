@@ -2,6 +2,8 @@ Maroute
 
 Maroute est une API REST de covoiturage multi-étapes. Un conducteur publie un trajet avec plusieurs arrêts, par exemple Rabat, Casablanca, Settat puis Marrakech, et chaque passager réserve seulement la portion qui l'intéresse, au prix de cette portion.
 
+La [documentation JWT](docs/securite-jwt.md) détaille la création des comptes de test, le schéma de connexion et de renouvellement, les droits par rôle et les réponses 401 et 403.
+
 J'ai réalisé ce projet seul, pendant la formation Simplon, en Java et Spring Boot. Le sujet m'a plu parce qu'il ne se limite pas à du CRUD : le prix, les places disponibles et les statuts d'un trajet dépendent les uns des autres, et il fallait que tout reste cohérent même quand plusieurs personnes réservent en même temps.
 
 L'idée en un exemple
@@ -22,8 +24,11 @@ Comment c'est construit
 
 Le code suit une architecture en couches classique : le controller reçoit la requête et valide les données, le service applique les règles métier dans une transaction, le repository parle à PostgreSQL via Spring Data JPA.
 
-text
+```text
 Client / Swagger
+      |
+      v
+ Spring Security -> vérifie le JWT, le compte et le rôle
       |
       v
  Controller   -> reçoit la requête, valide le DTO (@Valid)
@@ -36,15 +41,16 @@ Client / Swagger
       |
       v
  PostgreSQL   -> lancé avec Docker Compose
+```
 
 Quelques principes que j'ai appliqués partout :
 
 Les entités ne sortent jamais de l'API. Les échanges passent par des DTO (des record Java), convertis avec MapStruct.
 Les services sont des interfaces avec une implémentation, ce qui rend les tests unitaires simples.
 La validation se fait à un seul endroit, dans les DTO. Les entités gardent seulement les contraintes de base de données.
-Toutes les erreurs passent par un @RestControllerAdvice et sortent au format ProblemDetail, avec le code HTTP, un message, la date et le chemin.
+Le gestionnaire global renvoie les erreurs de sécurité en JSON. Les autres erreurs conservent aussi les champs de ProblemDetail.
 
-Le modèle de données comporte six entités : Conducteur, Vehicule, Passager, Trajet, PointArret et Reservation. Un trajet est composé de ses points d'arrêt, qui n'existent pas sans lui. Une réservation référence un passager, un trajet, un point de montée et un point de descente.
+Le modèle métier comporte six entités, Conducteur, Vehicule, Passager, Trajet, PointArret et Reservation. Utilisateur relie le compte au profil et RefreshToken conserve les empreintes des jetons de renouvellement. Un trajet est composé de ses points d'arrêt, qui n'existent pas sans lui. Une réservation référence un passager, un trajet, un point de montée et un point de descente.
 
 Relations entre les entités :
 
@@ -71,57 +77,65 @@ Java 17, Spring Boot (Web, Data JPA, Validation), PostgreSQL 16 lancé avec Dock
 
 Lancer le projet
 
-Il faut Java 17 ou plus, Maven et Docker.
+Il faut Java 17 ou plus et Docker. En PowerShell, générer une clé de développement pour le terminal courant, puis démarrer PostgreSQL et l'API.
 
-bash
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
 docker compose up -d
-./mvnw spring-boot:run
+.\mvnw.cmd spring-boot:run
+```
 
-L'API écoute sur http://localhost:8080 et la documentation Swagger est sur http://localhost:8080/swagger-ui/index.html. La base maroute est créée par Docker Compose.
+L'API écoute sur http://localhost:8081 et [Swagger UI](http://localhost:8081/swagger-ui/index.html) permet de saisir le JWT dans **Authorize**. Docker Compose crée la base maroute. Suivre le [guide de première connexion](docs/securite-jwt.md#première-connexion) pour ajouter les comptes locaux.
 
 Pour tester le scénario de l'exemple ci-dessus : créer un conducteur, lui ajouter un véhicule, créer des passagers, publier le trajet, puis enchaîner les réservations. Voici le corps de la publication :
 
-json
+```json
 {
-  "conducteurId": 1,
   "vehiculeId": 1,
   "placesProposees": 3,
   "pointsArret": [
-    { "ville": "Rabat",      "heurePassage": "2026-12-10T17:00:00", "prixDepuisDepart": 0 },
-    { "ville": "Casablanca", "heurePassage": "2026-12-10T18:15:00", "prixDepuisDepart": 40 },
-    { "ville": "Settat",     "heurePassage": "2026-12-10T19:15:00", "prixDepuisDepart": 70 },
-    { "ville": "Marrakech",  "heurePassage": "2026-12-10T21:30:00", "prixDepuisDepart": 120 }
+    { "ville": "Rabat",      "heurePassage": "2030-12-10T17:00:00", "prixDepuisDepart": 0 },
+    { "ville": "Casablanca", "heurePassage": "2030-12-10T18:15:00", "prixDepuisDepart": 40 },
+    { "ville": "Settat",     "heurePassage": "2030-12-10T19:15:00", "prixDepuisDepart": 70 },
+    { "ville": "Marrakech",  "heurePassage": "2030-12-10T21:30:00", "prixDepuisDepart": 120 }
   ]
 }
+```
 
 Une réservation refusée renvoie par exemple :
 
-json
+```json
 {
-  "title": "Conflit",
+  "title": "Règle métier violée",
   "status": 409,
+  "code": 409,
+  "type": "about:blank",
+  "message": "le trajet est complet",
+  "chemin": "/api/reservations",
   "detail": "le trajet est complet",
   "timestamp": "2026-12-10T10:00:00",
   "path": "/api/reservations"
 }
+```
 
 Les principaux endpoints sont regroupés par ressource dans Swagger : /api/conducteurs, /api/vehicules, /api/passagers, /api/trajets (dont /recherche, /terminer et /annuler) et /api/reservations.
 
 Tests
-bash
+```bash
 ./mvnw test
+```
 
 Les services sont couverts par des tests unitaires (JUnit 5, Mockito, AssertJ). Je teste les cas normaux, mais surtout les refus : trajet complet, annulation après le délai de 24 h, conducteur qui n'est pas propriétaire, parcours invalide, email ou immatriculation déjà utilisés, ressource introuvable.
 
-Résultat actuel : Tests run: 82, couverture des services de 77 % (mesurée avec JaCoCo).
+Les tests d'intégration de sécurité utilisent MockMvc et H2 en mode PostgreSQL avec le profil `test`. Ils couvrent notamment la rotation concurrente, la désactivation de compte et les refus d'accès aux ressources d'un autre propriétaire.
 
 Ce que j'ai appris
 
 Structurer une API en couches propres, modéliser un trajet à plusieurs étapes avec JPA, et surtout garantir la cohérence des données : transactions, verrou, erreurs explicites. J'ai aussi appris à écrire des tests qui vérifient les règles métier plutôt que de simplement faire monter un pourcentage.
 
 Limites et suite
-
-Il n'y a pas encore d'authentification : conducteurId et passagerId sont envoyés dans les requêtes, et le service vérifie seulement qu'ils correspondent bien au propriétaire. La suite logique serait Spring Security avec JWT, où l'identité viendrait du token.
 
 Je voudrais aussi ajouter des tests d'intégration sur un vrai PostgreSQL avec Testcontainers, dont un test de réservations simultanées, des migrations Flyway à la place de ddl-auto: update, et une recherche avec correspondance entre deux trajets.
 
