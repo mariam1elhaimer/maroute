@@ -1,5 +1,6 @@
 package com.exemple.maroute.service.impl;
 
+import com.exemple.maroute.dto.ReservationPourPaiementDTO;
 import com.exemple.maroute.dto.ReservationRequestDTO;
 import com.exemple.maroute.dto.ReservationResponseDTO;
 import com.exemple.maroute.entity.Passager;
@@ -20,6 +21,7 @@ import com.exemple.maroute.service.ReservationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -182,6 +184,16 @@ public class ReservationServiceImpl implements ReservationService {
                 .stream()
                 .map(reservationMapper::toResponseDTO)
                 .toList();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public ReservationPourPaiementDTO consulterPourPaiement(Long reservationId) {
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "réservation introuvable avec l'id " + reservationId));
+        return new ReservationPourPaiementDTO(
+                reservation.getPassager().getId(), reservation.getMontantTotal(), reservation.getStatut());
     }
 
     private int calculerPlacesRestantes(Trajet trajet) {

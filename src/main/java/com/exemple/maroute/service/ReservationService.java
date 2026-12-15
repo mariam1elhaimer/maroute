@@ -1,5 +1,6 @@
 package com.exemple.maroute.service;
 
+import com.exemple.maroute.dto.ReservationPourPaiementDTO;
 import com.exemple.maroute.dto.ReservationRequestDTO;
 import com.exemple.maroute.dto.ReservationResponseDTO;
 
@@ -14,4 +15,7 @@ public interface ReservationService {
     List<ReservationResponseDTO> consulterReservationsPassager(Long passagerId);
 
     List<ReservationResponseDTO> consulterReservationsTrajet(Long trajetId, Long conducteurId);
+
+    // Verrouille la réservation jusqu'à la fin de la transaction de paiement.
+    ReservationPourPaiementDTO consulterPourPaiement(Long reservationId);
 }
