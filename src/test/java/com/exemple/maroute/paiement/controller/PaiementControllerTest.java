@@ -14,6 +14,8 @@ import com.exemple.maroute.security.JwtProperties;
 import com.exemple.maroute.security.JwtService;
 import com.exemple.maroute.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -97,6 +99,28 @@ class PaiementControllerTest {
         appel(post(URL + "/42/remboursement")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.statut").value("REMBOURSE"))
                 .andExpect(jsonPath("$.dateRemboursement").isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"mode\":\"CARTE\"}",
+            "{\"reservationId\":0,\"mode\":\"CARTE\"}",
+            "{\"reservationId\":12}",
+            "{\"reservationId\":12,\"mode\":\"CHEQUE\"}",
+            "{\"reservationId\":12,\"mode\":\"CARTE\",\"numeroCarte\":\"abc\"}",
+            "{\"reservationId\":12,\"mode\":\"ESPECES\",\"montant\":1}",
+            "{\"reservationId\":12,\"mode\":\"ESPECES\",\"passagerId\":9}"
+    })
+    void refuserUneDemandeInvalide(String corps) throws Exception {
+        erreur(appel(post(URL).content(corps)), 400, URL);
+        verifyNoInteractions(paiements);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"page=-1", "size=0", "size=51", "page=2147483647", "page=abc"})
+    void refuserUnePaginationInvalide(String parametre) throws Exception {
+        erreur(appel(get(URL + "/mes-paiements?" + parametre)), 400, URL + "/mes-paiements");
+        verifyNoInteractions(paiements);
     }
 
     private ResultActions appel(MockHttpServletRequestBuilder requete) throws Exception {
