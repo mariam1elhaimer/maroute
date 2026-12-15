@@ -8,6 +8,7 @@ import com.exemple.maroute.entity.Conducteur;
 import com.exemple.maroute.entity.Passager;
 import com.exemple.maroute.entity.Utilisateur;
 import com.exemple.maroute.enums.Role;
+import com.exemple.maroute.paiement.dto.PaiementResponseDTO;
 import com.exemple.maroute.repository.ConducteurRepository;
 import com.exemple.maroute.repository.PassagerRepository;
 import com.exemple.maroute.repository.UtilisateurRepository;
@@ -154,6 +155,47 @@ class AutorisationIntegrationTest {
         interdit(autrePassager, patch(annuler));
         interdit(autrePassager, patch(annuler + "?passagerId=" + passagerId));
         appel(passager, patch(annuler)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void seulLePassagerProprietairePeutPayerConsulterEtSeFaireRembourser() throws Exception {
+        var karim = passagers.save(new Passager("Idrissi", "Karim", "karim@maroute.ma", "05"));
+        String acheteur = token(new Utilisateur(karim.getEmail(), "hash", Role.PASSAGER, null, karim));
+        LocalDateTime depart = LocalDateTime.now().plusDays(4).withNano(0);
+        String parcours = """
+                {"vehiculeId":%d,"placesProposees":3,"pointsArret":[
+                    {"ville":"Casablanca","heurePassage":"%s","prixDepuisDepart":0},
+                    {"ville":"Marrakech","heurePassage":"%s","prixDepuisDepart":80}]}
+                """.formatted(ajouterVehicule().id(), depart, depart.plusHours(3));
+        var trajet = creation(conducteur, "/api/trajets", parcours, TrajetResponseDTO.class);
+        String demande = """
+                {"trajetId":%d,"pointMonteeId":%d,"pointDescenteId":%d,"nombrePlaces":2}
+                """.formatted(trajet.id(), trajet.pointsArret().get(0).id(), trajet.pointsArret().get(1).id());
+        var reservation = creation(acheteur, "/api/reservations", demande, ReservationResponseDTO.class);
+        String corps = """
+                {"reservationId":%d,"mode":"ESPECES"}
+                """.formatted(reservation.id());
+        var paiement = creation(acheteur, "/api/paiements", corps, PaiementResponseDTO.class);
+        String uri = "/api/paiements/" + paiement.id();
+        String remboursement = uri + "/remboursement";
+
+        appel(acheteur, get(uri)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.montant").value(160.00))
+                .andExpect(jsonPath("$.statut").value("PAYE"));
+        appel(acheteur, get("/api/paiements/mes-paiements")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenu[0].id").value(paiement.id()))
+                .andExpect(jsonPath("$.taille").value(10));
+        appel(autrePassager, get("/api/paiements/mes-paiements")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenu").isEmpty());
+        interdit(autrePassager, get(uri));
+        appel(acheteur, post(remboursement)).andExpect(status().isConflict());
+        appel(acheteur, patch("/api/reservations/" + reservation.id() + "/annuler"))
+                .andExpect(status().isNoContent());
+        interdit(autrePassager, post(remboursement));
+        appel(acheteur, post(remboursement)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("REMBOURSE"))
+                .andExpect(jsonPath("$.montant").value(160.00));
+        appel(acheteur, post(remboursement)).andExpect(status().isConflict());
     }
 
     private String token(Utilisateur user) {
