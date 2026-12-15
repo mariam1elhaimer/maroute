@@ -58,4 +58,10 @@ public class PaiementController {
         return PageResponseDTO.of(paiementService.consulterMesPaiements(
                 user.requirePassagerId(), PageRequest.of(page, size)));
     }
+
+    @PostMapping("/{id}/remboursement")
+    public PaiementResponseDTO rembourser(@PathVariable Long id,
+                                          @AuthenticationPrincipal AuthenticatedUser user) {
+        return paiementService.rembourser(id, user.requirePassagerId());
+    }
 }
