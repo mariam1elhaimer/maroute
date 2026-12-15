@@ -3,6 +3,9 @@ package com.exemple.maroute.paiement.controller;
 import com.exemple.maroute.entity.Passager;
 import com.exemple.maroute.entity.Utilisateur;
 import com.exemple.maroute.enums.Role;
+import com.exemple.maroute.exception.BusinessException;
+import com.exemple.maroute.exception.ForbiddenException;
+import com.exemple.maroute.exception.ResourceNotFoundException;
 import com.exemple.maroute.paiement.dto.PaiementRequestDTO;
 import com.exemple.maroute.paiement.dto.PaiementResponseDTO;
 import com.exemple.maroute.paiement.entity.ModePaiement;
@@ -121,6 +124,61 @@ class PaiementControllerTest {
     void refuserUnePaginationInvalide(String parametre) throws Exception {
         erreur(appel(get(URL + "/mes-paiements?" + parametre)), 400, URL + "/mes-paiements");
         verifyNoInteractions(paiements);
+    }
+
+    @Test
+    void refuserSansJwt() throws Exception {
+        erreur(mvc.perform(post(URL).contentType(APPLICATION_JSON).content(CORPS)), 401, URL);
+        verifyNoInteractions(paiements);
+    }
+
+    @Test
+    void refuserLesQuatreRoutesAuConducteur() throws Exception {
+        String conducteur = bearer(Role.CONDUCTEUR, null);
+        for (var requete : List.of(post(URL).content(CORPS), get(URL + "/42"),
+                get(URL + "/mes-paiements"), post(URL + "/42/remboursement"))) {
+            mvc.perform(requete.header("Authorization", conducteur).contentType(APPLICATION_JSON))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(403));
+        }
+        verifyNoInteractions(paiements);
+    }
+
+    @Test
+    void refuserUnCompteSansProfilPassager() throws Exception {
+        erreur(mvc.perform(get(URL + "/mes-paiements")
+                .header("Authorization", bearer(Role.PASSAGER, null))), 403, URL + "/mes-paiements");
+        verifyNoInteractions(paiements);
+    }
+
+    @Test
+    void refuserLesRessourcesDUnAutrePassager() throws Exception {
+        when(paiements.payer(DEMANDE, PASSAGER_ID)).thenThrow(new ForbiddenException("Réservation privée"));
+        when(paiements.consulterPaiement(PAIEMENT_ID, PASSAGER_ID)).thenThrow(new ForbiddenException("Paiement privé"));
+        when(paiements.rembourser(PAIEMENT_ID, PASSAGER_ID)).thenThrow(new ForbiddenException("Paiement privé"));
+
+        erreur(appel(post(URL).content(CORPS)), 403, URL);
+        erreur(appel(get(URL + "/42")), 403, URL + "/42");
+        erreur(appel(post(URL + "/42/remboursement")), 403, URL + "/42/remboursement");
+    }
+
+    @Test
+    void signalerUneReservationInexistante() throws Exception {
+        when(paiements.payer(DEMANDE, PASSAGER_ID)).thenThrow(new ResourceNotFoundException("Réservation introuvable"));
+        erreur(appel(post(URL).content(CORPS)), 404, URL);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Réservation déjà payée", "Réservation annulée"})
+    void signalerUnConflitDePaiement(String motif) throws Exception {
+        when(paiements.payer(DEMANDE, PASSAGER_ID)).thenThrow(new BusinessException(motif));
+        erreur(appel(post(URL).content(CORPS)), 409, URL);
+    }
+
+    @Test
+    void refuserLeRemboursementAvantAnnulation() throws Exception {
+        when(paiements.rembourser(PAIEMENT_ID, PASSAGER_ID)).thenThrow(new BusinessException("Réservation confirmée"));
+        erreur(appel(post(URL + "/42/remboursement")), 409, URL + "/42/remboursement");
     }
 
     private ResultActions appel(MockHttpServletRequestBuilder requete) throws Exception {
