@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -22,6 +23,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import static org.springframework.http.HttpMethod.*;
 
 @Configuration
+@EnableMethodSecurity
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 @OpenAPIDefinition(security = @SecurityRequirement(name = "bearerAuth"))
 public class SecurityConfig {
@@ -57,7 +59,8 @@ public class SecurityConfig {
                         .requestMatchers(GET, "/api/conducteurs", "/api/conducteurs/recherche/**",
                                 "/api/passagers", "/api/passagers/recherche").hasAnyRole("CONDUCTEUR", "PASSAGER")
                         .requestMatchers("/api/conducteurs/**", "/api/vehicules/**").hasRole("CONDUCTEUR")
-                        .requestMatchers("/api/passagers/**", "/api/reservations/**").hasRole("PASSAGER")
+                        .requestMatchers("/api/passagers/**", "/api/reservations/**", "/api/paiements/**")
+                                .hasRole("PASSAGER")
                         .requestMatchers(GET, "/api/trajets/recherche").hasRole("PASSAGER")
                         .requestMatchers(GET, "/api/trajets/{id}").hasAnyRole("CONDUCTEUR", "PASSAGER")
                         .requestMatchers(GET, "/api/trajets/{id}/reservations").hasRole("CONDUCTEUR")

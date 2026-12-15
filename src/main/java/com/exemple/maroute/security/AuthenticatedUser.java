@@ -46,6 +46,10 @@ public class AuthenticatedUser implements UserDetails, CredentialsContainer {
         return conducteurId;
     }
 
+    public Long requirePassagerId() {
+        return requirePassagerId(null);
+    }
+
     public Long requirePassagerId(Long fourni) {
         if (role != Role.PASSAGER || passagerId == null || (fourni != null && !passagerId.equals(fourni))) {
             throw new ForbiddenException("Accès interdit à ce profil passager");
