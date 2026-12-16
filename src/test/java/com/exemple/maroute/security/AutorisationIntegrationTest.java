@@ -1,6 +1,7 @@
 package com.exemple.maroute.security;
 
 import com.exemple.maroute.MarouteIntegrationTest;
+import com.exemple.maroute.dto.ReservationRequestDTO;
 import com.exemple.maroute.dto.ReservationResponseDTO;
 import com.exemple.maroute.dto.TrajetResponseDTO;
 import com.exemple.maroute.dto.VehiculeResponseDTO;
@@ -168,14 +169,24 @@ class AutorisationIntegrationTest {
                     {"ville":"Marrakech","heurePassage":"%s","prixDepuisDepart":80}]}
                 """.formatted(ajouterVehicule().id(), depart, depart.plusHours(3));
         var trajet = creation(conducteur, "/api/trajets", parcours, TrajetResponseDTO.class);
-        String demande = """
-                {"trajetId":%d,"pointMonteeId":%d,"pointDescenteId":%d,"nombrePlaces":2}
-                """.formatted(trajet.id(), trajet.pointsArret().get(0).id(), trajet.pointsArret().get(1).id());
-        var reservation = creation(acheteur, "/api/reservations", demande, ReservationResponseDTO.class);
+        Long monteeId = trajet.pointsArret().get(0).id();
+        Long descenteId = trajet.pointsArret().get(1).id();
+        var demande = new ReservationRequestDTO(null, trajet.id(), monteeId, descenteId, 2);
+        var reservation = creation(acheteur, "/api/reservations", json.writeValueAsString(demande),
+                ReservationResponseDTO.class);
         String corps = """
                 {"reservationId":%d,"mode":"ESPECES"}
                 """.formatted(reservation.id());
+        interdit(autrePassager, post("/api/paiements").content(corps));
         var paiement = creation(acheteur, "/api/paiements", corps, PaiementResponseDTO.class);
+
+        var autreDemande = new ReservationRequestDTO(null, trajet.id(), monteeId, descenteId, 1);
+        var autreReservation = creation(autrePassager, "/api/reservations", json.writeValueAsString(autreDemande),
+                ReservationResponseDTO.class);
+        var autrePaiement = creation(autrePassager, "/api/paiements",
+                """
+                {"reservationId":%d,"mode":"ESPECES"}
+                """.formatted(autreReservation.id()), PaiementResponseDTO.class);
         String uri = "/api/paiements/" + paiement.id();
         String remboursement = uri + "/remboursement";
 
@@ -184,9 +195,11 @@ class AutorisationIntegrationTest {
                 .andExpect(jsonPath("$.statut").value("PAYE"));
         appel(acheteur, get("/api/paiements/mes-paiements")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.contenu[0].id").value(paiement.id()))
+                .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.taille").value(10));
         appel(autrePassager, get("/api/paiements/mes-paiements")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.contenu").isEmpty());
+                .andExpect(jsonPath("$.contenu[0].id").value(autrePaiement.id()))
+                .andExpect(jsonPath("$.totalElements").value(1));
         interdit(autrePassager, get(uri));
         appel(acheteur, post(remboursement)).andExpect(status().isConflict());
         appel(acheteur, patch("/api/reservations/" + reservation.id() + "/annuler"))
@@ -196,6 +209,8 @@ class AutorisationIntegrationTest {
                 .andExpect(jsonPath("$.statut").value("REMBOURSE"))
                 .andExpect(jsonPath("$.montant").value(160.00));
         appel(acheteur, post(remboursement)).andExpect(status().isConflict());
+        appel(autrePassager, get("/api/paiements/" + autrePaiement.id())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("PAYE"));
     }
 
     private String token(Utilisateur user) {
