@@ -2,13 +2,40 @@ services:
   db:
     image: postgres:16
     container_name: maroute-db
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: maroute
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mariam
+      POSTGRES_DB: ${DB_NAME:-maroute}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD est obligatoire dans .env}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maroute-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-8081}:8081"
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-maroute}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD est obligatoire dans .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET est obligatoire dans .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-900000}
+      JWT_REFRESH_EXPIRATION_MS: ${JWT_REFRESH_EXPIRATION_MS:-604800000}
+
 volumes:
   pgdata:

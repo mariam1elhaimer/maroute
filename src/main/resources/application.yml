@@ -1,11 +1,11 @@
 server:
-  port: 8081
+  port: ${SERVER_PORT:8081}
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/maroute
-    username: postgres
-    password: mariam
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maroute}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: update
