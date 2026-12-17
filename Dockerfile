@@ -22,8 +22,8 @@ WORKDIR /app
 
 # Exécution avec un utilisateur non-root par sécurité
 RUN addgroup -S spring && adduser -S spring -G spring \
-    && mkdir -p /app/logs \
-    && chown -R spring:spring /app
+  && mkdir -p /app/logs \
+  && chown -R spring:spring /app
 
 COPY --from=build --chown=spring:spring /app/target/*.jar app.jar
 
